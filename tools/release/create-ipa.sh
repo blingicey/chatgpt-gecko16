@@ -13,7 +13,7 @@ WORK_DIR="$ROOT_DIR/dist/Reynard"
 BUILD_TYPE="${1:-normal}"
 case "$BUILD_TYPE" in
 	--trollstore)
-		OUTPUT_NAME="Reynard-TrollStore.tipa"
+		OUTPUT_NAME="${OUTPUT_PREFIX:-Reynard}-TrollStore.tipa"
 		PTRACE_JIT_NAME="ts_ptrace_jit"
 		;;
 	--jailbroken)
@@ -42,9 +42,18 @@ fi
 
 # I absolutely hate Apple for this
 # Why is my bundle identifier just become unavailable for no reason?
-plutil -replace CFBundleIdentifier -string "com.blingicey.ChatGPTGecko" "$APP_PATH/Info.plist"
-plutil -replace CFBundleIdentifier -string "com.blingicey.ChatGPTGecko.Helper" "$APP_PATH/PlugIns/Reynard Helper.appex/Info.plist"
-plutil -replace CFBundleIdentifier -string "com.blingicey.ChatGPTGecko.OpenIn" "$APP_PATH/PlugIns/OpenIn.appex/Info.plist"
+# App-mode variant (ChatGPT / Claude): bundle id, display name and home URL are stamped here.
+APP_ID="${APP_ID:-com.blingicey.ChatGPTGecko}"
+APP_NAME="${APP_NAME:-ChatGPT Gecko}"
+HOME_URL="${HOME_URL:-https://chatgpt.com/}"
+plutil -replace CFBundleIdentifier -string "$APP_ID" "$APP_PATH/Info.plist"
+plutil -replace CFBundleIdentifier -string "$APP_ID.Helper" "$APP_PATH/PlugIns/Reynard Helper.appex/Info.plist"
+plutil -replace CFBundleIdentifier -string "$APP_ID.OpenIn" "$APP_PATH/PlugIns/OpenIn.appex/Info.plist"
+plutil -replace CFBundleDisplayName -string "$APP_NAME" "$APP_PATH/Info.plist"
+plutil -replace AppModeHomeURL -string "$HOME_URL" "$APP_PATH/Info.plist"
+ENT_DIR="$(mktemp -d)"
+sed "s/com\.blingicey\.ChatGPTGecko/$APP_ID/g" "$ROOT_DIR/browser/Reynard/Entitlements/Reynard.private.entitlements" > "$ENT_DIR/app.entitlements"
+sed "s/com\.blingicey\.ChatGPTGecko/$APP_ID/g" "$ROOT_DIR/browser/Helper/Entitlements/Reynard-Helper.private.entitlements" > "$ENT_DIR/helper.entitlements"
 
 rm -rf "$WORK_DIR" "$ROOT_DIR/dist/$OUTPUT_NAME"
 mkdir -p "$WORK_DIR/Payload"
@@ -66,8 +75,8 @@ if [ "$BUILD_TYPE" != "normal" ]; then
 
 	chmod 0755 "$PTRACE_JIT_OUT"
 	ldid -S"$ROOT_DIR/browser/Reynard/JIT/Unsandboxed/ptrace_jit.entitlements" "$PTRACE_JIT_OUT"
-	ldid -S"$ROOT_DIR/browser/Reynard/Entitlements/Reynard.private.entitlements" "Payload/Reynard.app/Reynard"
-	ldid -S"$ROOT_DIR/browser/Helper/Entitlements/Reynard-Helper.private.entitlements" "Payload/Reynard.app/PlugIns/Reynard Helper.appex/Reynard Helper"
+	ldid -S"$ENT_DIR/app.entitlements" "Payload/Reynard.app/Reynard"
+	ldid -S"$ENT_DIR/helper.entitlements" "Payload/Reynard.app/PlugIns/Reynard Helper.appex/Reynard Helper"
 fi
 
 if [ "$BUILD_TYPE" = "--jailbroken" ]; then

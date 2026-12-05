@@ -1,4 +1,4 @@
-# Build the ChatGPT Gecko app (TrollStore .tipa) against the prebuilt engine from the engine workflow.
+# Build the ChatGPT + Claude Gecko apps (TrollStore .tipa) against the prebuilt engine from the engine workflow.
 name: app
 on:
   push:
@@ -37,10 +37,19 @@ jobs:
           ls engine/firefox/obj-aarch64-apple-ios/dist/bin | head
       - name: Build app
         run: ./tools/release/build-app.sh --no-signing
-      - name: Create TrollStore TIPA
-        run: ./tools/release/create-ipa.sh --trollstore
+      - name: Create TrollStore TIPAs (ChatGPT + Claude)
+        run: |
+          set -e
+          APP_ID=com.blingicey.ChatGPTGecko APP_NAME="ChatGPT Gecko" HOME_URL=https://chatgpt.com/ OUTPUT_PREFIX=ChatGPTGecko             ./tools/release/create-ipa.sh --trollstore
+          APP_ID=com.blingicey.ClaudeGecko APP_NAME="Claude Gecko" HOME_URL=https://claude.ai/ OUTPUT_PREFIX=ClaudeGecko             ./tools/release/create-ipa.sh --trollstore
+          ls -la dist/*.tipa
       - uses: actions/upload-artifact@v4
         with:
           name: ChatGPTGecko-TrollStore
-          path: dist/Reynard-TrollStore.tipa
+          path: dist/ChatGPTGecko-TrollStore.tipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClaudeGecko-TrollStore
+          path: dist/ClaudeGecko-TrollStore.tipa
           if-no-files-found: error
