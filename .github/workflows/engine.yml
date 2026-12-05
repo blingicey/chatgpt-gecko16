@@ -1,0 +1,76 @@
+# Build the Gecko engine once and publish it as a release asset, so app builds take minutes.
+name: engine
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  engine:
+    runs-on: macos-26
+    timeout-minutes: 360
+    env:
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_GHA_VERSION: standard
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.6'
+      - name: Deps
+        run: |
+          brew install python@3.12 lld cbindgen llvm zstd
+          echo "$(brew --prefix python@3.12)/libexec/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+      - name: Submodules
+        run: |
+          git submodule sync --recursive
+          git submodule update --init --recursive support/idevice
+          git submodule update --init --depth 1 engine/firefox
+      - run: ./tools/development/update-gecko.sh
+      - run: ./tools/development/apply-patches.sh
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - id: rust_toolchain
+        run: echo "hash=$(rustc -Vv | shasum -a 256 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.mozbuild
+          key: gecko-deps-${{ steps.rust_toolchain.outputs.hash }}-${{ hashFiles('engine/release.txt') }}
+          restore-keys: gecko-deps-${{ steps.rust_toolchain.outputs.hash }}-
+      - uses: mozilla-actions/sccache-action@v0.0.11
+      - name: Build Gecko
+        env:
+          CC: clang
+          CXX: clang++
+          LD: ld64.lld
+          MOZ_NOSPAM: "1"
+        run: ./tools/development/build-gecko.sh --use-sccache --auto-clobber
+      - name: Build idevice
+        run: ./tools/development/build-idevice.sh
+      - name: Package engine
+        run: |
+          set -e
+          OBJ=engine/firefox/obj-aarch64-apple-ios
+          mkdir -p pkg
+          # dist/include is mostly symlinks into the source tree -> dereference (-h)
+          tar -chf - \
+            $OBJ/dist/bin $OBJ/dist/include \
+            engine/firefox/toolkit/mozapps/extensions/default-theme \
+            browser/Reynard/JIT/RPPairing/libidevice_ffi.a \
+            | zstd -T0 -19 -o pkg/engine.tar.zst
+          ls -la pkg
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="engine-$(tr -d '\r\n ' < engine/release.txt)-$(git rev-parse --short HEAD)"
+          gh release create "$TAG" pkg/engine.tar.zst --title "$TAG" --notes "Prebuilt Gecko dist for app builds" --prerelease
+          echo "TAG=$TAG"
