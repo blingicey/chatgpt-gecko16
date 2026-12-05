@@ -331,7 +331,13 @@ final class TabManager: NSObject {
         }
         
         let didRestoreTabs = restoreTabsIfNeeded(windowID: startup.windowID)
-        
+
+        // ChatGPT app mode: always land on chatgpt.com unless a restored ChatGPT page is already selected.
+        if !didRestoreTabs || selectedTab?.displayedURL == nil {
+            createTab(selecting: true, mode: .regular, url: AppMode.homeURL, loadImmediately: true)
+        }
+        return
+
         switch Prefs.HomepageSettings.openingScreen {
         case .lastTab:
             if !didRestoreTabs {

@@ -1,0 +1,46 @@
+# Build the ChatGPT Gecko app (TrollStore .tipa) against the prebuilt engine from the engine workflow.
+name: app
+on:
+  push:
+    paths:
+      - 'browser/**'
+      - 'tools/release/**'
+      - '.github/workflows/app.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.6'
+      - name: Deps
+        run: brew install ldid zstd
+      - name: Fetch prebuilt engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG=$(gh release list -R "$GITHUB_REPOSITORY" --limit 50 --json tagName,createdAt \
+                 --jq '[.[] | select(.tagName | startswith("engine-"))] | sort_by(.createdAt) | last | .tagName')
+          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then echo "No engine release yet - run the engine workflow first"; exit 1; fi
+          echo "Using $TAG"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p engine.tar.zst -D /tmp
+          zstd -dc /tmp/engine.tar.zst | tar -xf -
+          ls engine/firefox/obj-aarch64-apple-ios/dist/bin | head
+      - name: Build app
+        run: ./tools/release/build-app.sh --no-signing
+      - name: Create TrollStore TIPA
+        run: ./tools/release/create-ipa.sh --trollstore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChatGPTGecko-TrollStore
+          path: dist/Reynard-TrollStore.tipa
+          if-no-files-found: error
