@@ -61,6 +61,17 @@ cp -R "$APP_PATH" "$WORK_DIR/Payload/"
 
 cd "$WORK_DIR"
 
+# Per-variant home-screen icon (official app icon + Firefox badge). Loose PNGs + CFBundleIconFiles,
+# with CFBundleIconName dropped so iOS doesn't pick the stock icon from Assets.car.
+if [ -n "${ICON_DIR:-}" ]; then
+	PL="Payload/Reynard.app/Info.plist"
+	cp "$ICON_DIR"/AppIcon*.png Payload/Reynard.app/
+	plutil -remove CFBundleIcons "$PL" 2>/dev/null || true
+	plutil -remove 'CFBundleIcons~ipad' "$PL" 2>/dev/null || true
+	plutil -insert CFBundleIcons -json '{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60"]}}' "$PL"
+	plutil -insert 'CFBundleIcons~ipad' -json '{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60","AppIcon76x76","AppIcon83.5x83.5"]}}' "$PL"
+fi
+
 if [ "$BUILD_TYPE" != "normal" ]; then
 	PTRACE_JIT_SRC="$ROOT_DIR/browser/Reynard/JIT/Unsandboxed/ptrace_jit.c"
 	PTRACE_JIT_OUT="Payload/Reynard.app/$PTRACE_JIT_NAME"

@@ -40,8 +40,8 @@ jobs:
       - name: Create TrollStore TIPAs (ChatGPT + Claude)
         run: |
           set -e
-          APP_ID=com.blingicey.ChatGPTGecko APP_NAME="ChatGPT Gecko" HOME_URL=https://chatgpt.com/ OUTPUT_PREFIX=ChatGPTGecko             ./tools/release/create-ipa.sh --trollstore
-          APP_ID=com.blingicey.ClaudeGecko APP_NAME="Claude Gecko" HOME_URL=https://claude.ai/ OUTPUT_PREFIX=ClaudeGecko             ./tools/release/create-ipa.sh --trollstore
+          APP_ID=com.blingicey.ChatGPTGecko APP_NAME="ChatGPT Gecko" HOME_URL=https://chatgpt.com/ OUTPUT_PREFIX=ChatGPTGecko ICON_DIR="$PWD/tools/release/icons/ChatGPTGecko" ./tools/release/create-ipa.sh --trollstore
+          APP_ID=com.blingicey.ClaudeGecko APP_NAME="Claude Gecko" HOME_URL=https://claude.ai/ OUTPUT_PREFIX=ClaudeGecko ICON_DIR="$PWD/tools/release/icons/ClaudeGecko" ./tools/release/create-ipa.sh --trollstore
           ls -la dist/*.tipa
       - uses: actions/upload-artifact@v4
         with:
