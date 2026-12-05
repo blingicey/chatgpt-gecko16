@@ -336,36 +336,6 @@ final class TabManager: NSObject {
         if !didRestoreTabs || selectedTab?.displayedURL == nil {
             createTab(selecting: true, mode: .regular, url: AppMode.homeURL, loadImmediately: true)
         }
-        return
-
-        switch Prefs.HomepageSettings.openingScreen {
-        case .lastTab:
-            if !didRestoreTabs {
-                createTab(selecting: true, mode: .regular)
-            }
-            
-        case .homepage:
-            if didRestoreTabs,
-               let lastTab = regularTabs.last,
-               lastTab.displayedURL == nil {
-                lastTab.state.showsStartupHomepage = true
-                
-                if selectedTab?.id != lastTab.id {
-                    selectTab(lastTab)
-                }
-                return
-            }
-            
-            if didRestoreTabs,
-               let selectedTab,
-               selectedTab.displayedURL == nil {
-                selectedTab.state.showsStartupHomepage = true
-                return
-            }
-            
-            let tab = createTab(selecting: true, mode: .regular)
-            tab.state.showsStartupHomepage = true
-        }
     }
     
     private func restoreTabsIfNeeded(windowID: UUID) -> Bool {
