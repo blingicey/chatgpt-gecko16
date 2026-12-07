@@ -55,6 +55,17 @@ enum RuntimePreferences {
             ])
         }
         
+        // App mode: the site is used like a native app, so no pinch or double-tap zoom
+        // and no zoom-in when a text field is focused.
+        if AppMode.isEnabled {
+            GeckoRuntime.setDefaultPrefs([
+                "apz.allow_zooming": false,
+                "apz.allow_double_tap_zooming": false,
+                "browser.ui.zoom.force-user-scalable": false,
+                "formhelper.autozoom": false
+            ])
+        }
+        
         // HTTPS-only mode
         HTTPSOnlyModePolicyController.applyHTTPSOnlyMode()
         

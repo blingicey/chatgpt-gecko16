@@ -233,7 +233,11 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         
         let topState: TopToolbar.LayoutState
         let bottomState: BottomToolbar.LayoutState
-        if state.presentation != .browsing {
+        if AppMode.isEnabled {
+            // App mode: both toolbars (and the address bar inside them) stay hidden.
+            topState = .hidden
+            bottomState = .hidden
+        } else if state.presentation != .browsing {
             topState = .hidden
             bottomState = state.mode == .compact ? .collapsed : .hidden
         } else {

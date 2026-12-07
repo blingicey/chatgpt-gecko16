@@ -95,7 +95,8 @@ final class ToolbarController {
     func updateLayout(
         chromeMode: BrowserChromeMode,
         isToolbarEnabled: Bool,
-        extendsContentBehindToolbar: Bool
+        extendsContentBehindToolbar: Bool,
+        bottomInsetWithoutToolbar: CGFloat = 0
     ) {
         let offsetLimits = toolbarOffsetLimits(for: chromeMode)
         let canHideToolbar = isToolbarEnabled
@@ -105,9 +106,16 @@ final class ToolbarController {
         let maxToolbarOffset = canHideToolbar ? max(0, offsetLimits.total - minimizedHeight) : 0
         let maxTopToolbarOffset = canHideToolbar ? max(0, offsetLimits.top - retainedTopHeight) : 0
         
-        let webContentBottomOffset = isToolbarEnabled && !canHideToolbar && !extendsContentBehindToolbar
-        ? offsetLimits.top - offsetLimits.total
-        : 0
+        // Without a toolbar the web content would reach the screen edge; app mode passes
+        // the bottom safe-area inset here so the page ends above the home indicator.
+        let webContentBottomOffset: CGFloat
+        if !isToolbarEnabled {
+            webContentBottomOffset = -bottomInsetWithoutToolbar
+        } else if !canHideToolbar && !extendsContentBehindToolbar {
+            webContentBottomOffset = offsetLimits.top - offsetLimits.total
+        } else {
+            webContentBottomOffset = 0
+        }
         
         if self.chromeMode != chromeMode
             || abs(maxToolbarOffset - self.maxToolbarOffset) > 0.5

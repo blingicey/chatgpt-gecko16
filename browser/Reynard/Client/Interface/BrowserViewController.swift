@@ -131,6 +131,20 @@ final class BrowserViewController: UIViewController {
         }
     )
     
+    // App mode: the toolbars are hidden, so this is the visible way out of a pop-up tab
+    // (sign-in window, link opened in a new tab). Shown only while the tab has an opener.
+    lazy var appModeCloseButton: UIButton = {
+        let button = UIButton(type: .system)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.setImage(UIImage(systemName: "xmark"), for: .normal)
+        button.tintColor = .label
+        button.backgroundColor = .secondarySystemBackground
+        button.layer.cornerRadius = 16
+        button.isHidden = true
+        button.addTarget(self, action: #selector(closeAppModePopupTab), for: .touchUpInside)
+        return button
+    }()
+    
     private(set) var isShowingFullscreenMedia = false {
         didSet {
             setNeedsStatusBarAppearanceUpdate()
@@ -281,8 +295,11 @@ final class BrowserViewController: UIViewController {
         let showsHomepage = tabManager.selectedTab.map(homepageOverlayCoordinator.isHomepageTab) ?? false
         toolbarController.updateLayout(
             chromeMode: browserLayout.chromeMode,
-            isToolbarEnabled: !isShowingFullscreenMedia,
-            extendsContentBehindToolbar: showsHomepage
+            isToolbarEnabled: !isShowingFullscreenMedia && !AppMode.isEnabled,
+            extendsContentBehindToolbar: showsHomepage,
+            bottomInsetWithoutToolbar: AppMode.isEnabled && !isShowingFullscreenMedia
+            ? view.safeAreaInsets.bottom
+            : 0
         )
         homepageOverlayCoordinator.updateVisibleContentInsets()
         invalidateNavigationThumbnailsIfNeeded()
@@ -368,6 +385,15 @@ final class BrowserViewController: UIViewController {
         view.addSubview(contentView)
         view.addSubview(browserChrome)
         view.addSubview(tabOverview)
+        if AppMode.isEnabled {
+            view.insertSubview(appModeCloseButton, aboveSubview: browserChrome)
+            NSLayoutConstraint.activate([
+                appModeCloseButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+                appModeCloseButton.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -8),
+                appModeCloseButton.widthAnchor.constraint(equalToConstant: 32),
+                appModeCloseButton.heightAnchor.constraint(equalToConstant: 32),
+            ])
+        }
         contentView.configureLayout(
             topAnchor: view.topAnchor,
             bottomAnchor: view.bottomAnchor
@@ -690,6 +716,8 @@ final class BrowserViewController: UIViewController {
     func applyBrowserLayout(animated: Bool = false) {
         if isShowingFullscreenMedia {
             applyFullscreenLayout()
+        } else if AppMode.isEnabled {
+            applyAppModeLayout()
         } else {
             switch browserLayout.chromeMode {
             case .phone:
@@ -712,6 +740,16 @@ final class BrowserViewController: UIViewController {
             ContentView.LayoutState(mode: .fullscreen),
             topAnchor: view.topAnchor,
             bottomAnchor: view.bottomAnchor
+        )
+        tabBar.setVisibility(.hidden, animated: false)
+    }
+    
+    // App mode: no toolbars, the page fills the safe area in every orientation.
+    private func applyAppModeLayout() {
+        contentView.applyLayout(
+            ContentView.LayoutState(mode: .standard),
+            topAnchor: view.safeAreaLayoutGuide.topAnchor,
+            bottomAnchor: view.safeAreaLayoutGuide.bottomAnchor
         )
         tabBar.setVisibility(.hidden, animated: false)
     }
@@ -747,7 +785,8 @@ final class BrowserViewController: UIViewController {
     }
     
     var targetTabBarVisibility: TabBar.Visibility {
-        guard browserLayout.chromeMode == .pad else {
+        guard !AppMode.isEnabled,
+              browserLayout.chromeMode == .pad else {
             return .hidden
         }
         
@@ -1130,7 +1169,40 @@ final class BrowserViewController: UIViewController {
         navigationItem.leftBarButtonItem = nil
     }
     
+    // App mode: the tab the close button returns to. A private tab (link context menu)
+    // has no opener, so it falls back to the most recently used regular tab.
+    private var appModeReturnTab: Tab? {
+        if let openerTab = tabManager.openerTab {
+            return openerTab
+        }
+        
+        guard let tab = tabManager.selectedTab,
+              tab.isPrivate else {
+            return nil
+        }
+        
+        return tabManager.regularTabs.max { $0.state.selectionOrder < $1.state.selectionOrder }
+    }
+    
+    @objc private func closeAppModePopupTab() {
+        guard AppMode.isEnabled,
+              let tab = tabManager.selectedTab,
+              let returnTab = appModeReturnTab,
+              returnTab !== tab else {
+            return
+        }
+        
+        tabManager.selectTab(returnTab)
+        tabManager.removeTab(tab, behavior: .none)
+    }
+    
     func updateNavigationButtons() {
+        if AppMode.isEnabled {
+            appModeCloseButton.isHidden = isShowingFullscreenMedia
+            || tabOverview.isPresented
+            || appModeReturnTab == nil
+        }
+        
         guard let tab = tabManager.selectedTab else {
             contentView.setHistoryNavigation(
                 canGoBack: false,
