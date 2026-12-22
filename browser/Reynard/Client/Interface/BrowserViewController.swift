@@ -1100,7 +1100,7 @@ final class BrowserViewController: UIViewController {
             toolbarController.unlock(for: .inputRelocation)
         }
         
-        if shouldRelocateInput && browserLayout.interfaceIdiom == .phone {
+        if shouldRelocateInput && browserLayout.interfaceIdiom == .phone && !AppMode.isEnabled {
             browserChrome.showActionBar(.keyboardDismissal, animated: false)
         } else if browserChrome.isShowingKeyboardDismissal {
             browserChrome.dismissActionBar(animated: false)
