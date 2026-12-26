@@ -22,7 +22,8 @@ case "$BUILD_TYPE" in
 		;;
 	*)
 		BUILD_TYPE="normal"
-		OUTPUT_NAME="Reynard.ipa"
+		# Sideload build (AltStore / SideStore / Sideloadly ...): no private entitlements, no ptrace JIT helper.
+		if [ -n "${OUTPUT_PREFIX:-}" ]; then OUTPUT_NAME="$OUTPUT_PREFIX-Sideload.ipa"; else OUTPUT_NAME="Reynard.ipa"; fi
 		;;
 esac
 
